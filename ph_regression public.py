@@ -88,28 +88,28 @@ def main():
     importances_df.to_csv('output/importances_regression.csv', index=False)
 
     # Calculate the ICE curves for the top most important features
-    # top_features = importances_df.head(120)['wavelength'].values
+    top_features = importances_df.head(120)['wavelength'].values
 
     # Select the top important features' indexes based on the column names
-    # top_feature_indices = [list(X.columns).index(feat) for feat in top_features]
+    top_feature_indices = [list(X.columns).index(feat) for feat in top_features]
 
     # Loop through each feature and calculate its ICE curve
-    # for i, feature in enumerate(top_features, 1):
+    for i, feature in enumerate(top_features, 1):
         
-        # feature_index = list(X.columns).index(feature) # Get the index of the feature
+        feature_index = list(X.columns).index(feature) # Get the index of the feature
 
-        # ice_data = partial_dependence(rf, X_train, features=[feature_index], kind="individual", grid_resolution=200) # Get the ICE data for this specific feature
+        ice_data = partial_dependence(rf, X_train, features=[feature_index], kind="individual", grid_resolution=200) # Get the ICE data for this specific feature
 
         # Store the ICE data in a DataFrame
-        # ice_values = ice_data['individual'][0]  # Extract the data (shape: [540, 50])
-        # ice_df = pd.DataFrame(ice_values)  # Convert to DataFrame
-        # x_values = ice_data['values'][0]  # Extract the x-axis values
-        # ice_df.columns = x_values  # Set the x-values as column names
-        # ice_df.index = list(range(0, len(ice_df)))
-        # ice_df.loc['average'] = ice_df.mean(axis=0) # Calculate the mean for each column
+        ice_values = ice_data['individual'][0]  # Extract the data (shape: [540, 50])
+        ice_df = pd.DataFrame(ice_values)  # Convert to DataFrame
+        x_values = ice_data['values'][0]  # Extract the x-axis values
+        ice_df.columns = x_values  # Set the x-values as column names
+        ice_df.index = list(range(0, len(ice_df)))
+        ice_df.loc['average'] = ice_df.mean(axis=0) # Calculate the mean for each column
 
         # Save the ICE data to a CSV file
-        # ice_df.to_csv(f'output/ice{i}_{feature}.csv')
+        ice_df.to_csv(f'output/ice{i}_{feature}.csv')
 
     # Plot ICE curves for top 3 features
     # fig, ax = plt.subplots(figsize=(10, 6))
@@ -119,58 +119,10 @@ def main():
     # plt.subplots_adjust(top=0.9)  # Adjust the title to avoid overlap
     # plt.show()
 
-    ## 2. Support Vector Machine
-    svm = SVR()
-    svm.fit(X_train, y_train)
-    y_pred_svm = svm.predict(X_test)
-    mse_svm = mean_squared_error(y_test, y_pred_svm)
-
-    ## 3. LinearRegression
-    lr = LinearRegression()
-    lr.fit(X_train, y_train)
-    y_pred_lr = lr.predict(X_test)
-    mse_lr = mean_squared_error(y_test, y_pred_lr)
-    
-    X_train_sm = sm.add_constant(X_train)  # 添加常数项
-    model = sm.OLS(y_train, X_train_sm).fit()
-    print(model.summary())
-    
-    #feature_names = X_train.columns
-    #for name, coef in zip(feature_names, lr.coef_):
-    #    print(f"{name}: {coef:.4f}")
-    
-    equation = "y = {:.4f}".format(lr.intercept_)
-    for i, coef in enumerate(lr.coef_):
-        equation += " + ({:.4f} * x{})".format(coef, i+1)
-    print(equation)
-    
-    ## 4. Ridge regression
-    ridge = Ridge(random_state=42)
-    ridge.fit(X_train, y_train)
-    y_pred_ridge = ridge.predict(X_test)
-    mse_ridge = mean_squared_error(y_test, y_pred_ridge)
-
-    ## 5. Neural Network
-    nn = MLPRegressor(hidden_layer_sizes=(100,), max_iter=1000, random_state=42)
-    nn.fit(X_train, y_train)
-    y_pred_nn = nn.predict(X_test)
-    mse_nn = mean_squared_error(y_test, y_pred_nn)
-
-    ## 6. PLSRegression
-    pls = PLSRegression(n_components=4)
-    pls.fit(X_train, y_train)
-    y_pred_pls = pls.predict(X_test)
-    mse_pls = mean_squared_error(y_test, y_pred_pls.flatten())
-    
     # Create a DataFrame to compile
     predictions_df = pd.DataFrame({
         'y_test': y_test,
-        'y_pred_rf': y_pred_rf,
-        'y_pred_lr': y_pred_lr,
-        'y_pred_svm': y_pred_svm,
-        'y_pred_ridge': y_pred_ridge,
-        'y_pred_nn': y_pred_nn,
-        'y_pred_pls': y_pred_pls.flatten(),  # Flatten in case it's a 2D array from PLSRegression
+        'y_pred_rf': y_pred_rf
     })
     
     # Export the predictions DataFrame to a CSV file
@@ -178,12 +130,7 @@ def main():
 
     # Create a DataFrame for mean squared errors from all models
     mses_df = pd.DataFrame({
-        'rf':[mse_rf], 
-        'lr':[mse_lr],
-        'svm':[mse_svm], 
-        'ridge':[mse_ridge], 
-        'nn':[mse_nn], 
-        'pls':[mse_pls], 
+        'rf':[mse_rf]
     })
     # Export the MSEs DataFrame to a CSV file
     mses_df.to_csv('output/errors_regression.csv', index=False)
@@ -194,12 +141,7 @@ def main():
     new_data = new_data.apply(pd.to_numeric, errors='coerce').astype(float)
 
     new_predict = pd.DataFrame({
-        'RF': rf.predict(new_data),
-        'SVM': svm.predict(new_data),
-        'LR': lr.predict(new_data),
-        'RIDGE': ridge.predict(new_data),
-        'NN': nn.predict(new_data),
-        'PLS': pls.predict(new_data).flatten()
+        'RF': rf.predict(new_data)
     })
     
     # Export the new predictions DataFrame to a CSV file
@@ -208,20 +150,10 @@ def main():
     
     # calculate MSE
     mse_rf_new = mean_squared_error(new_data_predict['ph'], new_data_predict['RF'])
-    mse_lr_new = mean_squared_error(new_data_predict['ph'], new_data_predict['LR'])
-    mse_svm_new = mean_squared_error(new_data_predict['ph'], new_data_predict['SVM'])
-    mse_ridge_new = mean_squared_error(new_data_predict['ph'], new_data_predict['RIDGE'])
-    mse_nn_new = mean_squared_error(new_data_predict['ph'], new_data_predict['NN'])
-    mse_pls_new = mean_squared_error(new_data_predict['ph'], new_data_predict['PLS'])
 
     # Create a DataFrame for mean squared errors from all models predictions
     mses_df = pd.DataFrame({
-        'rf':[mse_rf_new], 
-        'lr':[mse_lr_new],
-        'svm':[mse_svm_new], 
-        'ridge':[mse_ridge_new], 
-        'nn':[mse_nn_new], 
-        'pls':[mse_pls_new], 
+        'rf':[mse_rf_new]
     })
     # Export the MSEs DataFrame to a CSV file
     mses_df.to_csv('output/errors_regression_new_predict.csv', index=False)
